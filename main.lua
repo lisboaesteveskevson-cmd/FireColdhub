@@ -1,4 +1,4 @@
--- FireCold HUB V2 Script (Com View, Chat Spam e Boost FPS)
+-- FireCold HUB V2 Script (Com ESP e Spam Ultra Rápido 0.1s)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -29,6 +29,7 @@ local SpinSpeed = 50
 local FlyActive = false
 local NoclipActive = false
 local SpamActive = false
+local ESPActive = false
 local TargetPlayerName = ""
 local SpamText = "FireCold HUB V2"
 
@@ -330,7 +331,7 @@ local function GetTargetPlayer(name)
     return nil
 end
 
--- Enviar mensagem no Chat (Legado e Novo TextChatService)
+-- Enviar mensagem no Chat
 local function SendChatMessage(msg)
     if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
         local generalChannel = TextChatService.TextChannels:FindFirstChild("RBXGeneral")
@@ -478,6 +479,36 @@ end)
 --------------------------------------------------------------------------------
 -- ABA 3: TROLL
 --------------------------------------------------------------------------------
+-- ESP (Ver Players)
+CreateButton(PageTroll, "ESP (Ver Players): OFF", function(btn)
+    ESPActive = not ESPActive
+    if ESPActive then
+        btn.Text = "ESP (Ver Players): ON"
+        btn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+        
+        for _, plr in pairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and plr.Character then
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "FireColdESP"
+                highlight.FillColor = Color3.fromRGB(255, 85, 85)
+                highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+                highlight.FillTransparency = 0.5
+                highlight.OutlineTransparency = 0
+                highlight.Parent = plr.Character
+            end
+        end
+    else
+        btn.Text = "ESP (Ver Players): OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+        for _, plr in pairs(Players:GetPlayers()) do
+            if plr.Character and plr.Character:FindFirstChild("FireColdESP") then
+                plr.Character.FireColdESP:Destroy()
+            end
+        end
+    end
+end)
+
+-- Pegar F3X
 CreateButton(PageTroll, "Pegar F3X (Mover Peças)", function()
     local btools = Instance.new("HopperBin")
     btools.BinType = Enum.BinType.Grab
@@ -582,7 +613,7 @@ CreateButton(PageTroll, "Fling (Bugar Player)", function()
     end
 end)
 
--- Input de Mensagem de Spam
+-- Input Spam
 local SpamBoxFrame = Instance.new("Frame")
 SpamBoxFrame.Size = UDim2.new(1, -10, 0, 35)
 SpamBoxFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
@@ -609,7 +640,7 @@ SpamInput.Changed:Connect(function()
     if SpamInput.Text ~= "" then SpamText = SpamInput.Text end
 end)
 
--- Botão de Ligar/Desligar Spam
+-- Botão Spam Chat (Com velocidade 0.1s)
 CreateButton(PageTroll, "Spam Chat: OFF", function(btn)
     SpamActive = not SpamActive
     if SpamActive then
@@ -618,7 +649,7 @@ CreateButton(PageTroll, "Spam Chat: OFF", function(btn)
         SpamThread = task.spawn(function()
             while SpamActive do
                 SendChatMessage(SpamText)
-                task.wait(0.1) -- Tempo de intervalo do spam (0.1 seg)
+                task.wait(0.1) -- Ajustado para 0.1s
             end
         end)
     else
@@ -631,7 +662,6 @@ end)
 --------------------------------------------------------------------------------
 -- ABA 4: CONFIGURAÇÃO
 --------------------------------------------------------------------------------
--- Botão de Boost de FPS (Otimizar jogo)
 CreateButton(Page3, "Boost de FPS (Otimizar Jogo)", function(btn)
     btn.Text = "Otimizado com Sucesso!"
     btn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
