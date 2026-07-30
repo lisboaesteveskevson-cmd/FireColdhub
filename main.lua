@@ -1,4 +1,4 @@
--- FireCold HUB V2 Script (Com ESP e Spam Ultra Rápido 0.1s)
+-- FireCold HUB V2 Script (Com Buraco Negro Ajustado e Bring Corrigido)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -10,7 +10,7 @@ local LocalPlayer = Players.LocalPlayer
 
 -- Criação da ScreenGui Principal
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "FireColdHubV2"
+ScreenGui.Name = "FireColdHubV3"
 ScreenGui.ResetOnSpawn = false
 
 if gethui then
@@ -30,10 +30,11 @@ local FlyActive = false
 local NoclipActive = false
 local SpamActive = false
 local ESPActive = false
+local BlackholeActive = false
 local TargetPlayerName = ""
 local SpamText = "FireCold HUB V2"
 
-local RainbowConnection, SpinConnection, NoclipConnection, FlyConnection, SpamThread = nil, nil, nil, nil, nil
+local RainbowConnection, SpinConnection, NoclipConnection, FlyConnection, SpamThread, BlackholeConnection = nil, nil, nil, nil, nil, nil
 
 -- Frame Principal
 local MainFrame = Instance.new("Frame")
@@ -479,6 +480,46 @@ end)
 --------------------------------------------------------------------------------
 -- ABA 3: TROLL
 --------------------------------------------------------------------------------
+-- Buraco Negro (Apenas Peças Desancoradas + Players)
+CreateButton(PageTroll, "Buraco Negro: OFF", function(btn)
+    BlackholeActive = not BlackholeActive
+    if BlackholeActive then
+        btn.Text = "Buraco Negro: ON"
+        btn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+        
+        local angle = 0
+        BlackholeConnection = RunService.RenderStepped:Connect(function()
+            if not BlackholeActive or not LocalPlayer.Character or not LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then return end
+            
+            local myHrp = LocalPlayer.Character.HumanoidRootPart
+            angle = angle + 0.05
+            
+            -- Puxando APENAS peças desancoradas do mapa
+            for _, v in pairs(workspace:GetDescendants()) do
+                if v:IsA("BasePart") and not v.Anchored and not v:IsDescendantOf(LocalPlayer.Character) then
+                    local offset = Vector3.new(math.cos(angle) * 12, math.sin(angle) * 3, math.sin(angle) * 12)
+                    v.CFrame = myHrp.CFrame * CFrame.new(offset)
+                    v.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                end
+            end
+
+            -- Puxando outros Players
+            for _, plr in pairs(Players:GetPlayers()) do
+                if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                    local targetHrp = plr.Character.HumanoidRootPart
+                    local offset = Vector3.new(math.cos(angle + 1) * 10, math.sin(angle + 1) * 2, math.sin(angle + 1) * 10)
+                    targetHrp.CFrame = myHrp.CFrame * CFrame.new(offset)
+                    targetHrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                end
+            end
+        end)
+    else
+        btn.Text = "Buraco Negro: OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+        if BlackholeConnection then BlackholeConnection:Disconnect() end
+    end
+end)
+
 -- ESP (Ver Players)
 CreateButton(PageTroll, "ESP (Ver Players): OFF", function(btn)
     ESPActive = not ESPActive
@@ -573,17 +614,23 @@ CreateButton(PageTroll, "TP (Teleportar)", function()
     end
 end)
 
--- Bring
+-- Bring (Corrigido)
 CreateButton(PageTroll, "Bring (Puxar)", function()
     local target = GetTargetPlayer(TargetPlayerName)
     if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
         if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
             local myHrp = LocalPlayer.Character.HumanoidRootPart
             local targetHrp = target.Character.HumanoidRootPart
-            for i = 1, 15 do
-                targetHrp.CFrame = myHrp.CFrame * CFrame.new(0, 0, -2)
-                task.wait(0.03)
-            end
+            
+            task.spawn(function()
+                for i = 1, 25 do
+                    if targetHrp and myHrp then
+                        targetHrp.CFrame = myHrp.CFrame * CFrame.new(0, 0, -3)
+                        targetHrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                    end
+                    task.wait(0.02)
+                end
+            end)
         end
     end
 end)
@@ -640,7 +687,7 @@ SpamInput.Changed:Connect(function()
     if SpamInput.Text ~= "" then SpamText = SpamInput.Text end
 end)
 
--- Botão Spam Chat (Com velocidade 0.1s)
+-- Botão Spam Chat
 CreateButton(PageTroll, "Spam Chat: OFF", function(btn)
     SpamActive = not SpamActive
     if SpamActive then
@@ -649,7 +696,7 @@ CreateButton(PageTroll, "Spam Chat: OFF", function(btn)
         SpamThread = task.spawn(function()
             while SpamActive do
                 SendChatMessage(SpamText)
-                task.wait(0.1) -- Ajustado para 0.1s
+                task.wait(0.1)
             end
         end)
     else
