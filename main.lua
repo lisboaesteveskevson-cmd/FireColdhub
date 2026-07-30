@@ -1,4 +1,4 @@
--- FireCold HUB V2 Script (Com Aba Troll)
+-- FireCold HUB V2 Script (Com Fly, Wallhack, F3X e Troll)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -24,9 +24,11 @@ end
 local RainbowActive = false
 local SpinActive = false
 local SpinSpeed = 50
-local RainbowConnection = nil
-local SpinConnection = nil
+local FlyActive = false
+local NoclipActive = false
 local TargetPlayerName = ""
+
+local RainbowConnection, SpinConnection, NoclipConnection, FlyConnection = nil, nil, nil, nil
 
 -- Frame Principal
 local MainFrame = Instance.new("Frame")
@@ -312,7 +314,6 @@ local function CreateButton(parent, text, callback)
     return Btn
 end
 
--- Helper de buscar jogador por nick parcial
 local function GetTargetPlayer(name)
     name = name:lower()
     for _, p in pairs(Players:GetPlayers()) do
@@ -328,12 +329,14 @@ end
 --------------------------------------------------------------------------------
 -- ABA 1: AJUSTES DO PLAYER
 --------------------------------------------------------------------------------
+-- Velocidade
 CreateSlider(Page1, "Velocidade", 1, 10000, 16, function(val)
     if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
         LocalPlayer.Character.Humanoid.WalkSpeed = val
     end
 end)
 
+-- Pulo
 CreateSlider(Page1, "Pulo", 1, 10000, 50, function(val)
     if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
         LocalPlayer.Character.Humanoid.UseJumpPower = true
@@ -341,8 +344,78 @@ CreateSlider(Page1, "Pulo", 1, 10000, 50, function(val)
     end
 end)
 
+-- Gravidade
 CreateSlider(Page1, "Gravidade", 1, 1000, 192, function(val)
     workspace.Gravity = val
+end)
+
+-- Fly (Voar)
+CreateButton(Page1, "Fly (Voar): OFF", function(btn)
+    FlyActive = not FlyActive
+    if FlyActive then
+        btn.Text = "Fly (Voar): ON"
+        btn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+        
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            local hrp = char.HumanoidRootPart
+            local bodyVelocity = Instance.new("BodyVelocity")
+            bodyVelocity.Name = "FlyVelocity"
+            bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+            bodyVelocity.Parent = hrp
+
+            local bodyGyro = Instance.new("BodyGyro")
+            bodyGyro.Name = "FlyGyro"
+            bodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+            bodyGyro.CFrame = hrp.CFrame
+            bodyGyro.Parent = hrp
+
+            FlyConnection = RunService.RenderStepped:Connect(function()
+                if not FlyActive or not char or not char:FindFirstChild("HumanoidRootPart") then return end
+                local camera = workspace.CurrentCamera
+                local moveDir = char.Humanoid.MoveDirection
+                
+                bodyGyro.CFrame = camera.CFrame
+                if moveDir.Magnitude > 0 then
+                    bodyVelocity.Velocity = camera.CFrame.LookVector * 50
+                else
+                    bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+                end
+            end)
+        end
+    else
+        btn.Text = "Fly (Voar): OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+        if FlyConnection then FlyConnection:Disconnect() end
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            local hrp = LocalPlayer.Character.HumanoidRootPart
+            if hrp:FindFirstChild("FlyVelocity") then hrp.FlyVelocity:Destroy() end
+            if hrp:FindFirstChild("FlyGyro") then hrp.FlyGyro:Destroy() end
+        end
+    end
+end)
+
+-- Wallhack (Noclip)
+CreateButton(Page1, "Wallhack (Noclip): OFF", function(btn)
+    NoclipActive = not NoclipActive
+    if NoclipActive then
+        btn.Text = "Wallhack (Noclip): ON"
+        btn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+        NoclipConnection = RunService.Stepped:Connect(function()
+            if LocalPlayer.Character then
+                for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = false
+                    end
+                end
+            end
+        end)
+    else
+        btn.Text = "Wallhack (Noclip): OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+        if NoclipConnection then NoclipConnection:Disconnect() end
+    end
 end)
 
 --------------------------------------------------------------------------------
@@ -397,6 +470,21 @@ end)
 --------------------------------------------------------------------------------
 -- ABA 3: TROLL
 --------------------------------------------------------------------------------
+-- Pegar F3X (Btools)
+CreateButton(PageTroll, "Pegar F3X (Mover Peças)", function()
+    local btools = Instance.new("HopperBin")
+    btools.BinType = Enum.BinType.Grab
+    btools.Parent = LocalPlayer:FindFirstChildOfClass("Backpack")
+
+    local cloneTool = Instance.new("HopperBin")
+    cloneTool.BinType = Enum.BinType.Clone
+    cloneTool.Parent = LocalPlayer:FindFirstChildOfClass("Backpack")
+    
+    local hammerTool = Instance.new("HopperBin")
+    hammerTool.BinType = Enum.BinType.Hammer
+    hammerTool.Parent = LocalPlayer:FindFirstChildOfClass("Backpack")
+end)
+
 -- Caixa de texto para o nome do jogador
 local TextBoxFrame = Instance.new("Frame")
 TextBoxFrame.Size = UDim2.new(1, -10, 0, 35)
@@ -424,7 +512,7 @@ NameInput.Changed:Connect(function()
     TargetPlayerName = NameInput.Text
 end)
 
--- Function Teleport (TP)
+-- TP
 CreateButton(PageTroll, "TP (Teleportar)", function()
     local target = GetTargetPlayer(TargetPlayerName)
     if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
@@ -434,15 +522,13 @@ CreateButton(PageTroll, "TP (Teleportar)", function()
     end
 end)
 
--- Function Bring (Puxar o player)
+-- Bring
 CreateButton(PageTroll, "Bring (Puxar)", function()
     local target = GetTargetPlayer(TargetPlayerName)
     if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
         if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
             local myHrp = LocalPlayer.Character.HumanoidRootPart
             local targetHrp = target.Character.HumanoidRootPart
-            
-            -- Tenta puxar colidindo fisicamente por um instante
             for i = 1, 15 do
                 targetHrp.CFrame = myHrp.CFrame * CFrame.new(0, 0, -2)
                 task.wait(0.03)
@@ -451,7 +537,7 @@ CreateButton(PageTroll, "Bring (Puxar)", function()
     end
 end)
 
--- Function Fling (Bugar/JOGAR longe)
+-- Fling
 CreateButton(PageTroll, "Fling (Bugar Player)", function()
     local target = GetTargetPlayer(TargetPlayerName)
     if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
