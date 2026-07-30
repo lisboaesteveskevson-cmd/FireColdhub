@@ -1,8 +1,10 @@
--- FireCold HUB V2 Script (Com Fly, Wallhack, F3X e Troll)
+-- FireCold HUB V2 Script (Com View, Chat Spam e Boost FPS)
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -26,9 +28,11 @@ local SpinActive = false
 local SpinSpeed = 50
 local FlyActive = false
 local NoclipActive = false
+local SpamActive = false
 local TargetPlayerName = ""
+local SpamText = "FireCold HUB V2"
 
-local RainbowConnection, SpinConnection, NoclipConnection, FlyConnection = nil, nil, nil, nil
+local RainbowConnection, SpinConnection, NoclipConnection, FlyConnection, SpamThread = nil, nil, nil, nil, nil
 
 -- Frame Principal
 local MainFrame = Instance.new("Frame")
@@ -224,7 +228,7 @@ local function CreateTab(name, order)
     return Page
 end
 
--- Criando as 5 Abas
+-- Criando as Abas
 local Page1 = CreateTab("Ajustes Player", 1)
 local Page2 = CreateTab("Características", 2)
 local PageTroll = CreateTab("Troll", 3)
@@ -326,17 +330,28 @@ local function GetTargetPlayer(name)
     return nil
 end
 
+-- Enviar mensagem no Chat (Legado e Novo TextChatService)
+local function SendChatMessage(msg)
+    if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+        local generalChannel = TextChatService.TextChannels:FindFirstChild("RBXGeneral")
+        if generalChannel then
+            generalChannel:SendAsync(msg)
+        end
+    else
+        ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+            :FindFirstChild("SayMessageRequest"):FireServer(msg, "All")
+    end
+end
+
 --------------------------------------------------------------------------------
 -- ABA 1: AJUSTES DO PLAYER
 --------------------------------------------------------------------------------
--- Velocidade
 CreateSlider(Page1, "Velocidade", 1, 10000, 16, function(val)
     if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
         LocalPlayer.Character.Humanoid.WalkSpeed = val
     end
 end)
 
--- Pulo
 CreateSlider(Page1, "Pulo", 1, 10000, 50, function(val)
     if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
         LocalPlayer.Character.Humanoid.UseJumpPower = true
@@ -344,18 +359,15 @@ CreateSlider(Page1, "Pulo", 1, 10000, 50, function(val)
     end
 end)
 
--- Gravidade
 CreateSlider(Page1, "Gravidade", 1, 1000, 192, function(val)
     workspace.Gravity = val
 end)
 
--- Fly (Voar)
 CreateButton(Page1, "Fly (Voar): OFF", function(btn)
     FlyActive = not FlyActive
     if FlyActive then
         btn.Text = "Fly (Voar): ON"
         btn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
-        
         local char = LocalPlayer.Character
         if char and char:FindFirstChild("HumanoidRootPart") then
             local hrp = char.HumanoidRootPart
@@ -375,7 +387,6 @@ CreateButton(Page1, "Fly (Voar): OFF", function(btn)
                 if not FlyActive or not char or not char:FindFirstChild("HumanoidRootPart") then return end
                 local camera = workspace.CurrentCamera
                 local moveDir = char.Humanoid.MoveDirection
-                
                 bodyGyro.CFrame = camera.CFrame
                 if moveDir.Magnitude > 0 then
                     bodyVelocity.Velocity = camera.CFrame.LookVector * 50
@@ -396,7 +407,6 @@ CreateButton(Page1, "Fly (Voar): OFF", function(btn)
     end
 end)
 
--- Wallhack (Noclip)
 CreateButton(Page1, "Wallhack (Noclip): OFF", function(btn)
     NoclipActive = not NoclipActive
     if NoclipActive then
@@ -405,9 +415,7 @@ CreateButton(Page1, "Wallhack (Noclip): OFF", function(btn)
         NoclipConnection = RunService.Stepped:Connect(function()
             if LocalPlayer.Character then
                 for _, part in pairs(LocalPlayer.Character:GetDescendants()) do
-                    if part:IsA("BasePart") then
-                        part.CanCollide = false
-                    end
+                    if part:IsA("BasePart") then part.CanCollide = false end
                 end
             end
         end)
@@ -470,7 +478,6 @@ end)
 --------------------------------------------------------------------------------
 -- ABA 3: TROLL
 --------------------------------------------------------------------------------
--- Pegar F3X (Btools)
 CreateButton(PageTroll, "Pegar F3X (Mover Peças)", function()
     local btools = Instance.new("HopperBin")
     btools.BinType = Enum.BinType.Grab
@@ -485,7 +492,7 @@ CreateButton(PageTroll, "Pegar F3X (Mover Peças)", function()
     hammerTool.Parent = LocalPlayer:FindFirstChildOfClass("Backpack")
 end)
 
--- Caixa de texto para o nome do jogador
+-- Input Player
 local TextBoxFrame = Instance.new("Frame")
 TextBoxFrame.Size = UDim2.new(1, -10, 0, 35)
 TextBoxFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
@@ -499,7 +506,7 @@ local NameInput = Instance.new("TextBox")
 NameInput.Size = UDim2.new(1, -10, 1, 0)
 NameInput.Position = UDim2.new(0, 5, 0, 0)
 NameInput.BackgroundTransparency = 1
-NameInput.PlaceholderText = "Digite o nome/nick do player..."
+NameInput.PlaceholderText = "Digite o nome do player..."
 NameInput.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
 NameInput.Text = ""
 NameInput.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -508,8 +515,21 @@ NameInput.TextSize = 12
 NameInput.TextXAlignment = Enum.TextXAlignment.Left
 NameInput.Parent = TextBoxFrame
 
-NameInput.Changed:Connect(function()
-    TargetPlayerName = NameInput.Text
+NameInput.Changed:Connect(function() TargetPlayerName = NameInput.Text end)
+
+-- View Player
+CreateButton(PageTroll, "View (Visualizar Player)", function()
+    local target = GetTargetPlayer(TargetPlayerName)
+    if target and target.Character and target.Character:FindFirstChild("Humanoid") then
+        workspace.CurrentCamera.CameraSubject = target.Character.Humanoid
+    end
+end)
+
+-- Unview Player
+CreateButton(PageTroll, "Unview (Voltar Câmera)", function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        workspace.CurrentCamera.CameraSubject = LocalPlayer.Character.Humanoid
+    end
 end)
 
 -- TP
@@ -552,23 +572,93 @@ CreateButton(PageTroll, "Fling (Bugar Player)", function()
 
             local oldPos = myHrp.CFrame
             local startTime = tick()
-            
             while tick() - startTime < 1.5 do
-                if targetHrp and myHrp then
-                    myHrp.CFrame = targetHrp.CFrame * CFrame.new(0, 0, 0)
-                end
+                if targetHrp and myHrp then myHrp.CFrame = targetHrp.CFrame end
                 task.wait()
             end
-            
             bV:Destroy()
             myHrp.CFrame = oldPos
         end
     end
 end)
 
+-- Input de Mensagem de Spam
+local SpamBoxFrame = Instance.new("Frame")
+SpamBoxFrame.Size = UDim2.new(1, -10, 0, 35)
+SpamBoxFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+SpamBoxFrame.Parent = PageTroll
+
+local SpamBoxCorner = Instance.new("UICorner")
+SpamBoxCorner.CornerRadius = UDim.new(0, 6)
+SpamBoxCorner.Parent = SpamBoxFrame
+
+local SpamInput = Instance.new("TextBox")
+SpamInput.Size = UDim2.new(1, -10, 1, 0)
+SpamInput.Position = UDim2.new(0, 5, 0, 0)
+SpamInput.BackgroundTransparency = 1
+SpamInput.PlaceholderText = "Digite a mensagem para spamar..."
+SpamInput.PlaceholderColor3 = Color3.fromRGB(150, 150, 150)
+SpamInput.Text = ""
+SpamInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpamInput.Font = Enum.Font.Gotham
+SpamInput.TextSize = 12
+SpamInput.TextXAlignment = Enum.TextXAlignment.Left
+SpamInput.Parent = SpamBoxFrame
+
+SpamInput.Changed:Connect(function()
+    if SpamInput.Text ~= "" then SpamText = SpamInput.Text end
+end)
+
+-- Botão de Ligar/Desligar Spam
+CreateButton(PageTroll, "Spam Chat: OFF", function(btn)
+    SpamActive = not SpamActive
+    if SpamActive then
+        btn.Text = "Spam Chat: ON"
+        btn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+        SpamThread = task.spawn(function()
+            while SpamActive do
+                SendChatMessage(SpamText)
+                task.wait(0.1) -- Tempo de intervalo do spam (0.1 seg)
+            end
+        end)
+    else
+        btn.Text = "Spam Chat: OFF"
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+        if SpamThread then task.cancel(SpamThread) end
+    end
+end)
+
 --------------------------------------------------------------------------------
 -- ABA 4: CONFIGURAÇÃO
 --------------------------------------------------------------------------------
+-- Botão de Boost de FPS (Otimizar jogo)
+CreateButton(Page3, "Boost de FPS (Otimizar Jogo)", function(btn)
+    btn.Text = "Otimizado com Sucesso!"
+    btn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
+    
+    local Terrain = workspace:FindFirstChildOfClass("Terrain")
+    if Terrain then
+        Terrain.WaterWaveSize = 0
+        Terrain.WaterWaveSpeed = 0
+        Terrain.WaterReflectance = 0
+        Terrain.WaterTransparency = 0
+    end
+    
+    game:GetService("Lighting").GlobalShadows = false
+    game:GetService("Lighting").FogEnd = 9e9
+
+    for _, v in pairs(game:GetDescendants()) do
+        if v:IsA("BasePart") then
+            v.Material = Enum.Material.SmoothPlastic
+            v.Reflectance = 0
+        elseif v:IsA("Decal") or v:IsA("Texture") then
+            v:Destroy()
+        elseif v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Smoke") or v:IsA("Fire") then
+            v.Enabled = false
+        end
+    end
+end)
+
 local ConfigLabel = Instance.new("TextLabel")
 ConfigLabel.Size = UDim2.new(1, -10, 0, 20)
 ConfigLabel.BackgroundTransparency = 1
